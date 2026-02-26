@@ -43,7 +43,7 @@ Total diagnostics summary: info=2, warning=5, error=1 (across 2 files)
 ### Modifiers
 
 - `--quiet` suppresses per-function diagnostics entirely, showing only stack sizes
-- `--warnings-only` hides info-level diagnostics
+- `--warnings-only` hides info-level diagnostics; in human output, only functions with remaining warnings/errors are listed
 
 ---
 
