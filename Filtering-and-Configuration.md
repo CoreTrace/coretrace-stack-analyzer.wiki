@@ -93,6 +93,7 @@ Include paths and macros are preserved.
 ### `--warnings-only`
 
 Only emit warnings and errors. Hides info-level diagnostics (e.g., `MultipleStoresToStackBuffer`, `ConstParameterNotModified`).
+In human output, functions with no remaining warning/error diagnostics are omitted from the listing.
 
 ### `--quiet`
 
