@@ -45,7 +45,7 @@ When `--compile-commands` is provided without explicit input files, the analyzer
 |--------|---------|-------------|
 | `--format=human\|json\|sarif` | `human` | Output format. |
 | `--quiet` | off | Suppress per-function diagnostics entirely. |
-| `--warnings-only` | off | Show only warnings and errors (hide info-level). |
+| `--warnings-only` | off | Hide info-level diagnostics. In human output, list only functions that still have warnings/errors. |
 | `--base-dir=<path>` | - | Strip this base directory from SARIF URIs for relative paths. |
 | `--dump-ir=<path>` | - | Write generated LLVM IR to file (or directory for multiple inputs). |
 
