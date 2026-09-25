@@ -97,6 +97,14 @@ int main(void)
 | `test/size-arg/` | Size-minus-one patterns |
 | `test/uninitialized-variable/` | Uninitialized local variable reads |
 | `test/vla/` | Variable-length array detection |
+| `test/integer-overflow/` | Overflow, truncation and signed-to-size conversion in size computations |
+| `test/recursion/` | Recursion detection and unconditional self-recursion |
+| `test/security/` | Command injection, TOCTOU, type confusion, null dereference |
+| `test/use-after-free/` | Use after release, released handle escaping |
+| `test/test-multi-tu/` | Cross-translation-unit behavior |
+| `test/false-positif/` | Further false-positive regressions |
+| `test/coretrace-legacy/` | Legacy corpus kept as a regression guard |
+| `test/files/`, `test/script/` | Support files and helper scripts |
 
 ---
 
@@ -126,12 +134,23 @@ cd build && ctest -R analyzer_module_unit_tests
 - `LocationResolver` -- debug info to source location conversion
 - `Reachability` -- unreachable code filtering heuristics
 - `ModulePreparationService` -- stack size computation, call graph building
+- The resource **ownership engine** and its fact collector
 
 ### Location
 
-`test/unit/analyzer_module_unit_tests.cpp`
+| File | Suite |
+|---|---|
+| `test/unit/analyzer_module_unit_tests.cpp` | Analyzer modules |
+| `test/unit/ownership_engine_unit_tests.cpp` | Flow-sensitive resource ownership engine |
+| `test/unit/ownership_collector_input.cpp` | Input fixture for the ownership fact collector |
+
+The ownership suites came with the flow-sensitive engine: the ownership decision is unit-tested
+on its own rather than only through end-to-end fixtures, so a change there fails fast and
+locally.
 
 The test runner also invokes unit tests automatically via `check_analyzer_module_unit_tests()`.
+Unit tests are built only in standalone builds, with `-DBUILD_ANALYZER_UNIT_TESTS=ON`
+(default `OFF`); CI turns them on.
 
 ---
 
@@ -147,10 +166,13 @@ The test runner also invokes unit tests automatically via `check_analyzer_module
 
 | Workflow | Purpose |
 |----------|---------|
-| `.github/workflows/ci.yml` | Main CI: build + test on Ubuntu |
+| `.github/workflows/ci.yml` | Main CI: build + test, including the unit-test suites |
 | `.github/workflows/clang-format.yml` | Code format compliance check |
 | `.github/workflows/commit-check.yml` | Commit message validation |
+| `.github/workflows/concurrency.yml` | Runs the concurrency analyzer over this repository |
+| `.github/workflows/license-compliance.yml` | Apache-2.0 header integrity |
 | `.github/workflows/publish-docker.yml` | Docker image build and push |
+| `.github/workflows/release-binaries.yml` | Release archives |
 | `.github/workflows/test-ci-integration.yml` | End-to-end CI integration tests |
 
 ---

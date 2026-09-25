@@ -6,10 +6,14 @@ The project uses **clang-format** version 20 with an LLVM-based configuration.
 
 ### Key Settings
 
+- Based on the **LLVM** style
 - Column limit: **100**
 - Indent: **4 spaces**
 - Brace style: Allman (braces on new lines)
 - No tabs
+
+`.clang-format` sets `Standard: c++17`. That is the grammar clang-format parses with, not the
+language the project builds as — the project is C++20 (`CMAKE_CXX_STANDARD 20`).
 
 ### Running
 

@@ -125,19 +125,39 @@ auto yourFindings = analysis::runYourNewCheck(module, function);
 
 In `src/analyzer/DiagnosticEmitter.cpp`, add a case to convert your findings to `Diagnostic` structs:
 
+Diagnostics are built with the file-local `DiagnosticBuilder`, not by filling the struct by hand:
+
 ```cpp
 for (const auto& finding : yourFindings)
 {
-    Diagnostic diag;
-    diag.severity = DiagnosticSeverity::Warning;
-    diag.errCode = DescriptiveErrorCode::YourNewCheck;
-    diag.ruleId = "YourNewCheck";
-    diag.message = "description of the issue";
-    // Set location from finding.instruction debug info
-    // via LocationResolver
-    result.diagnostics.push_back(std::move(diag));
+    const ResolvedLocation loc = resolveFromInstruction(finding.inst, true);
+
+    DiagnosticBuilder builder;
+    builder.function(finding.funcName)
+        .location(loc)
+        .severity(DiagnosticSeverity::Warning)
+        .errCode(DescriptiveErrorCode::YourNewCheck)
+        .ruleId("YourNewCheck")
+        .cwe("CWE-000")            // omit only if the finding is not a weakness
+        .confidence(0.80)          // optional, [0,1]
+        .message("\t" + std::string(prefixForSeverity(DiagnosticSeverity::Warning)) +
+                 " description of the issue\n");
+
+    result.diagnostics.push_back(builder.build());
 }
 ```
+
+Builder methods: `function`, `filePath`, `severity`, `errCode`, `ruleId`, `confidence`, `cwe`,
+`location`, `lineColumn`, `message`, `variableAliasing`.
+
+### Choosing a CWE
+
+A CWE is what makes the finding a *security* result in SARIF: it becomes a rule tag and drives
+`security-severity`. Attach one whenever the finding is a weakness.
+
+**Omit it deliberately** when the finding is not — a pattern worth knowing (`Recursion.Detected`),
+or a statement that the analysis could not conclude (`*.AnalysisIncomplete`). Those must not rank
+among security findings. See [Diagnostic Rule Catalog](Diagnostic-Rule-Catalog).
 
 ---
 
@@ -200,7 +220,11 @@ If your check uses external model files (like resource-lifetime or escape analys
 - [ ] Analysis module implementation (`src/analysis/`)
 - [ ] Source file registered in `CMakeLists.txt`
 - [ ] Wired into `AnalysisPipeline.cpp`
-- [ ] Diagnostic emission in `DiagnosticEmitter.cpp`
+- [ ] Diagnostic emission in `DiagnosticEmitter.cpp`, through `DiagnosticBuilder`
+- [ ] A CWE attached — or deliberately omitted, for a non-weakness finding
+- [ ] Facts read from the shared traversal rather than a new IR walk
+- [ ] Rule documented in [Diagnostic Rule Catalog](Diagnostic-Rule-Catalog) and
+      [Analysis Categories](Analysis-Categories)
 - [ ] Regression test fixture in `test/`
 - [ ] Tests pass with `run_test.py`
 - [ ] Code formatted with `clang-format`
@@ -214,3 +238,12 @@ If your check uses external model files (like resource-lifetime or escape analys
 - Use `LocationResolver` to convert `llvm::Instruction*` to source locations.
 - The `Reachability` module can filter your findings if they occur in dead code.
 - Keep analysis modules stateless when possible -- take the module/function as input, return findings as output.
+- **Do not add another IR walk.** Register an `InstructionSubscriber` so your check is fed by the
+  single traversal `IRFactCollector` performs, and take the per-module indexes from
+  `AnalysisArtifactStore` instead of recomputing them. See
+  [Analyzer Modules Architecture](Analyzer-Modules-Architecture#shared-traversal-modules).
+- If the check can be left imprecise by abstract interpretation alone, consider exposing it to
+  SMT refinement (`--smt-rules`) rather than guessing — and if it cannot conclude, say so with an
+  `AnalysisIncomplete`-style rule rather than reporting nothing.
+- Honour the `fast` profile budgets if the check is expensive; see
+  [Analysis Profiles](Analysis-Profiles).

@@ -113,6 +113,51 @@ Print filter decisions to stderr. Shows why each function/file was included or e
 
 ---
 
+## Configuration File (`--config`)
+
+Rather than repeating flags on every invocation, put them in a `key=value` file. The repository
+ships `.ctrace-analyzer.cfg` as the conventional name.
+
+```bash
+./build/stack_usage_analyzer --config=.ctrace-analyzer.cfg
+./build/stack_usage_analyzer --config=.ctrace-analyzer.cfg --print-effective-config
+```
+
+**Priority: CLI flags > config file > built-in defaults.**
+
+The keys are the long option names without the leading `--`:
+
+```ini
+# Models
+resource-model=models/resource-lifetime/generic.txt
+escape-model=models/stack-escape/generic.txt
+buffer-model=models/buffer-overflow/generic.txt
+
+# Inputs and analysis profile
+# compile-commands=build/compile_commands.json
+analysis-profile=full
+jobs=auto
+compile-ir-cache-dir=.cache/compile-ir
+compile-ir-format=bc
+
+# Output behavior
+warnings-only=false
+demangle=true
+timing=false
+
+# Inter-TU analysis
+resource-cross-tu=true
+uninitialized-cross-tu=true
+resource-summary-cache-dir=.cache/resource-lifetime
+resource-summary-cache-memory-only=false
+```
+
+`--print-effective-config` writes the resolved configuration to stderr, which is the way to see
+what the file, the flags and the defaults actually produced — particularly when a profile was
+auto-selected.
+
+---
+
 ## Configuration Defaults
 
 | Setting | Default |
@@ -120,10 +165,15 @@ Print filter decisions to stderr. Shows why each function/file was included or e
 | Analysis mode | `ir` |
 | Analysis profile | `full` (auto: `fast` for multi-file compdb) |
 | Stack limit | 8 MiB (8388608 bytes) |
+| Assumed external frame | `0` (unresolved calls make max stack unknown) |
 | Output format | `human` |
+| SMT refinement | off |
+| SMT backend | `interval` |
+| SMT mode | `single` |
 | Resource cross-TU | enabled |
 | Uninitialized cross-TU | enabled |
 | Summary cache dir | `.cache/resource-lifetime` |
+| Compile IR format | `bc` |
 | Jobs | 1 |
 | STL inclusion | off |
 | Include compdb _deps | off |

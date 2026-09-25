@@ -71,20 +71,35 @@ Solutions:
 - Use `--exclude-dir` to skip third-party code
 - Use `--compdb-fast` to speed up compilation from compile databases
 - Use `--resource-summary-cache-memory-only` to avoid filesystem I/O
+- Use `--compile-ir-cache-dir=<path>` so unchanged translation units are not recompiled between runs
+- Turn SMT off, or narrow it with `--smt-rules=<csv>` — solver queries are the expensive part
+- Run `--timing` to see where the time actually goes; it prints a hotspot ranking sorted by
+  cumulative time (`CTRACE_HOTSPOT_TOP=<N>`)
 
 ### Too many false positives
 
 - Use `--warnings-only` to focus on important findings
 - Use `--escape-model` to suppress false stack escape warnings
+- Use `--buffer-model` so copy and string APIs are recognised with their real size arguments,
+  including the fortified `*_chk` forms an optimized build emits
+- Try `--smt=on` with a backend: SMT refinement is what discharges findings abstract
+  interpretation alone leaves imprecise
 - Use `--only-dir` or `--only-file` to focus on your code
 - Exclude third-party code with `--exclude-dir=_deps,vendor,third_party`
 
 ### Resource lifetime false positives
 
 - Check that your `--resource-model` has correct acquire/release pairings
-- Verify arg indices match the actual function signatures
+- Verify arg indices match the actual function signatures (0-based)
+- Add `noeffect` entries for callees that neither release nor retain what they receive; without
+  them the engine cannot conclude and reports it
+- Use `if_ret==0` / `if_ret!=null` when an API only transfers ownership on success
 - Use `ResourceLifetime.IncompleteInterproc` warnings to identify missing model entries
+- `ResourceLifetime.AnalysisIncomplete` (Info) means the analysis did **not** conclude — it is a
+  gap to close in the model, not a clean result
 - Enable cross-TU summaries for better precision with multi-file projects
+
+See [External Models](External-Models).
 
 ---
 
@@ -152,6 +167,15 @@ Inspect the IR to understand what the analyzer sees.
 ```bash
 ./build/stack_usage_analyzer --compdb=build --only-dir=src/ --dump-filter 2>filter.log
 ```
+
+### Inspect the effective configuration
+
+```bash
+./build/stack_usage_analyzer --config=.ctrace-analyzer.cfg --print-effective-config
+```
+
+Prints the resolved configuration to stderr — the fastest way to see whether a flag, the config
+file or an auto-selected profile won.
 
 ### Enable timing
 

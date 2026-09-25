@@ -53,6 +53,12 @@ Clang_DIR=/usr/lib/llvm-20/lib/cmake/clang \
 | `--clang-dir <path>` | auto | Path to Clang CMake config |
 | `--clean` | - | Clean build directory before building |
 | `--configure-only` | - | Run CMake configure without building |
+| `--build` | - | Build an already-configured directory |
+| `--prefix <path>` | - | Install prefix |
+| `--cmakedir <path>` | auto | CMake source directory |
+| `--help` | - | Show the script's options |
+
+`build.sh` at the root forwards to `scripts/build.sh`.
 
 The output binary is at `./build/stack_usage_analyzer`.
 
@@ -140,6 +146,23 @@ For faster CI scans, use the `fast` profile:
 - **SARIF** (`--format=sarif`): GitHub Code Scanning compatible
 
 See [Output Formats](Output-Formats) for details.
+
+### Reading a report honestly
+
+Two things in a report are not findings about your code, and a clean-looking run that contains
+them has not proven anything:
+
+- `UninitializedLocalRead.AnalysisIncomplete` and `ResourceLifetime.AnalysisIncomplete` (Info)
+  mean the analysis did not converge.
+- A function whose maximum stack is **unknown** hit a call the analyzer could not resolve; use
+  `--assume-external-frame=<value>` to charge a budget per unresolved call instead.
+
+See [Diagnostic Rule Catalog](Diagnostic-Rule-Catalog).
+
+### Keeping options in a file
+
+Rather than repeating flags, put them in `.ctrace-analyzer.cfg` and pass `--config`; see
+[Filtering and Configuration](Filtering-and-Configuration#configuration-file---config).
 
 ---
 

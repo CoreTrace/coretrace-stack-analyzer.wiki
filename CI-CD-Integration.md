@@ -46,7 +46,7 @@ jobs:
 |-------|---------|-------------|
 | `sources` | auto | Source files (space-separated). Auto-discovered from compdb if omitted. |
 | `compile-commands` | auto | Path to `compile_commands.json`. Auto-detected from common locations. |
-| `fail-on` | `error` | CI gate: `none`, `error`, or `warning`. |
+| `fail-on` | `error` | CI gate: `none`, `error`, or `warning`. Implemented by the CI wrapper, not the analyzer — see below. |
 | `analysis-profile` | `fast` | `fast` or `full`. |
 | `resource-model` | `default` | Resource model path. `default` uses the bundled model. |
 | `resource-cache-memory-only` | `true` | Memory-only cross-TU cache. |
@@ -55,9 +55,16 @@ jobs:
 | `upload-sarif` | `true` | Auto-upload SARIF to GitHub Code Scanning. |
 | `warnings-only` | `false` | Emit only warnings/errors. |
 | `stack-limit` | - | Override stack limit (e.g., `1MiB`). |
+| `base-dir` | `""` | Base directory stripped from SARIF URIs to produce relative paths. |
 | `extra-args` | - | Extra analyzer arguments (space-separated). |
 | `inputs-from-git-fallback` | `true` | Fall back to git-tracked sources if no compdb found. |
 | `llvm-version` | `20` | LLVM version to install. |
+
+> **Where the gate lives.** `stack_usage_analyzer` itself has no `--fail-on` option: its exit
+> code reports whether the analysis ran, not what it found. The severity gate is implemented by
+> `scripts/ci/run_code_analysis.py`, which the action calls — it counts the errors and warnings
+> in the report and fails the job accordingly. A pipeline calling the analyzer binary directly
+> has to apply its own policy, for instance by reading `diagnosticsSummary` from the JSON report.
 
 ### Action Outputs
 

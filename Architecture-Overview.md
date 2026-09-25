@@ -82,16 +82,39 @@ src/
     SizeMinusKWrites.cpp           # Off-by-one detection
     InvalidBaseReconstruction.cpp  # Pointer arithmetic issues
     AllocaUsage.cpp                # Alloca usage classification
+    BufferWriteModel.cpp           # External buffer write model parsing
+    OOBReadAnalysis.cpp            # Out-of-bounds reads (null terminator, heap index)
+    IntegerOverflowAnalysis.cpp    # Overflow, truncation, signed-to-size conversion
+    NullDerefAnalysis.cpp          # Null pointer dereference
+    TypeConfusionAnalysis.cpp      # Incompatible struct views
+    TOCTOUAnalysis.cpp             # Check-then-use on paths
+    CommandInjectionAnalysis.cpp   # Non-literal command strings
+    GlobalReadBeforeWriteAnalysis.cpp  # Globals read before any definite write
+    FunctionFacts.cpp              # Per-function facts shared across checks
+    ParameterDebugBinding.cpp      # Parameters to debug-info names
+    FrontendDiagnostics.cpp        # Compiler diagnostics as findings
     IntRanges.cpp                  # Integer range analysis
     IRValueUtils.cpp               # LLVM IR utilities
     AnalyzerUtils.cpp              # Shared utilities
     CompileCommands.cpp            # compile_commands.json parser
     FunctionFilter.cpp             # STL/system function filter
     InputPipeline.cpp              # Module loading pipeline
+    ownership/
+      OwnershipEngine.cpp          # Flow-sensitive resource ownership
+      ResourceFactCollector.cpp    # Acquire/release facts for the engine
+    smt/
+      SmtEncoding.cpp              # Findings -> solver queries
+      SolverOrchestrator.cpp       # single / portfolio / cross-check / dual-consensus
+      backends/Z3Backend.cpp       # Optional Z3 backend
   report/ReportSerialization.cpp   # JSON + SARIF output
   passes/ModulePasses.cpp          # LLVM module passes
   mangle.cpp                       # Symbol demangling
 ```
+
+Two subdirectories carry the newer work: `analysis/ownership/` holds the flow-sensitive resource
+ownership engine that replaced the earlier per-site reasoning, and `analysis/smt/` holds the
+optional solver layer — encoding, orchestration across modes, and the Z3 backend built only when
+Z3 is available. Both are described in [Analysis Pipeline](Analysis-Pipeline).
 
 ---
 

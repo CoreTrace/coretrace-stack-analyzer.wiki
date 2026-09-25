@@ -32,22 +32,43 @@ struct AnalysisConfig
     // Models
     std::string escapeModelPath;
     std::string resourceModelPath;
+    std::string bufferModelPath;
+
+    // Unresolved calls: charge this many bytes per unresolved call instead of
+    // reporting max stack as unknown. 0 keeps the unknown.
+    StackSize assumeExternalFrameBytes = 0;
+
+    // SMT refinement (off unless a backend is selected)
+    analysis::smt::SolverMode smtMode = analysis::smt::SolverMode::Single;
+    std::string smtBackend = "interval";
+    std::string smtSecondaryBackend;
+    std::vector<std::string> smtRules;
 
     // Cross-TU
     bool resourceCrossTU = true;
     std::string resourceSummaryCacheDir = ".cache/resource-lifetime";
     bool resourceSummaryMemoryOnly = false;
     bool uninitializedCrossTU = true;
+    std::shared_ptr<const analysis::ResourceSummaryIndex> resourceSummaryIndex;
+    std::shared_ptr<const analysis::UninitializedSummaryIndex> uninitializedSummaryIndex;
+    std::shared_ptr<const analysis::GlobalReadBeforeWriteSummaryIndex>
+        globalReadBeforeWriteSummaryIndex;
 
-    // Compile database
+    // Compile database and IR cache
     std::shared_ptr<const analysis::CompilationDatabase> compilationDatabase;
     bool compdbFast = false;
+    std::string compileIRCacheDir;
+    CompileIRFormat compileIRFormat = CompileIRFormat::BC;
 
     // Debug
     std::string dumpIRPath;
     bool dumpFilter = false;
 };
 ```
+
+The three `*SummaryIndex` pointers are how a library consumer supplies cross-TU summaries it
+built itself; the CLI fills them through its shared module-loading path. A consumer analysing one
+module at a time can leave them null and lose only the cross-TU conclusions.
 
 ### FunctionResult
 
