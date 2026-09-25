@@ -33,7 +33,10 @@ cmake --build build -j$(nproc)
 | `BUILD_CLI` | `ON` | Build the `stack_usage_analyzer` CLI binary |
 | `BUILD_SHARED_LIB` | `ON` | Reserved compatibility option (current target is still `stack_usage_analyzer_lib` static library) |
 | `BUILD_ANALYZER_UNIT_TESTS` | `OFF` | Build unit tests (standalone builds only) |
-| `ENABLE_STACK_USAGE` | `OFF` | Emit per-function `.su` files |
+| `ENABLE_STACK_USAGE` | `ON` | Emit per-function `.su` files |
+| `ENABLE_Z3_BACKEND` | `ON` | Build the optional Z3 SMT backend **if Z3 is available** (auto-detected) |
+| `ENABLE_WARN_PADDED` | `ON` | Enable `-Wpadded` warnings |
+| `ENABLE_WARN_REORDER_INIT_LIST` | `ON` | Enable `-Wreorder-init-list` when supported |
 | `ENABLE_DEBUG_ASAN` | `OFF` | Enable AddressSanitizer + debug symbols |
 | `LLVM_LINK_LLVM_DYLIB` | `ON` | Link against `libLLVM` shared library |
 
@@ -171,3 +174,31 @@ DEBUG_ASAN=ON ./build.sh --type Debug
 ```
 
 ASAN flags are applied to both the library and CLI binary.
+
+---
+
+## Optional Z3 SMT Backend
+
+`ENABLE_Z3_BACKEND` is `ON` by default and **auto-detects** Z3: the build succeeds without it,
+and the analyzer simply has one backend fewer. Install Z3 first to get it:
+
+```bash
+# Debian/Ubuntu
+sudo apt-get install libz3-dev pkg-config
+# macOS
+brew install z3
+```
+
+```bash
+# Auto-detect (default)
+cmake -S . -B build
+
+# Force-disable
+cmake -S . -B build -DENABLE_Z3_BACKEND=OFF
+
+# Force-enable (fails if Z3 is missing)
+cmake -S . -B build -DENABLE_Z3_BACKEND=ON
+```
+
+The backend is selected at run time with `--smt-backend=z3`; SMT itself stays off unless
+`--smt=on` is passed. See [CLI Reference](CLI-Reference#smt-options).

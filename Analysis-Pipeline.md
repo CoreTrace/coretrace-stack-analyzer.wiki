@@ -77,6 +77,62 @@ Converts raw analysis findings into `Diagnostic` structs:
 - Assigns CWE identifiers
 - Computes SARIF-compatible source ranges
 
+### Stage 6: SMT Refinement (optional)
+
+**Files**: `include/analysis/smt/SmtRefinement.hpp`, `include/analysis/smt/SolverTypes.hpp`
+
+Off by default. When `--smt=on`, findings that abstract interpretation left imprecise are handed
+to a solver backend, which can confirm or discharge them.
+
+- Backends: `interval` (built in), `z3` and `cvc5` (optional, auto-detected at build time).
+- Modes: `single`, `portfolio`, `cross-check` (secondary only when the primary is inconclusive)
+  and `dual-consensus` (strict agreement).
+- Budgets: `--smt-timeout-ms` per query, `--smt-budget-nodes` per query complexity.
+- Scope: `--smt-rules=<csv>` restricts refinement to selected rule families.
+
+A query is built from the ranges known **at the program point** of the access; a query that would
+carry no range constraint is not sent to a solver at all, since it could not decide anything.
+Path conditions reaching that point are part of the query, so a branch that makes an access
+unreachable is taken into account rather than ignored.
+
+Design notes live in `docs/architecture/smt-solver-integration.md` and
+`docs/architecture/smt-implementation-plans.md`.
+
+---
+
+## Shared Analysis Infrastructure
+
+Several passes need the same LLVM-derived facts. Rather than each rebuilding them, they are
+computed once per function and shared:
+
+- **Reaching definitions come from MemorySSA**, not from hand-written slot reasoning. The
+  previous ad-hoc reasoning was replaced by MemorySSA-backed reaching definitions, which is what
+  made the initialization and resource rules agree on what a load can see.
+- Dominator trees, call graph information and per-function traversals are built once and reused
+  across passes, so adding a rule does not add a module walk.
+- Intermediate artifacts are kept between passes of the same run.
+
+`--timing` reports traversal estimates per step (`module` / `function` / `instruction`) and by
+execution model (`subscriber-compatible` vs `independent`), plus a process-level hotspot summary
+sorted by cumulative time. `CTRACE_HOTSPOT_TOP=<N>` controls how many hotspots are printed
+(default 20, max 200).
+
+See `docs/architecture/llvm-analysis-integration.md` and
+`docs/architecture/pipeline-subscriber-classification.md`.
+
+---
+
+## Resource Ownership
+
+Resource lifetime uses a **flow-sensitive ownership engine** driven by the external resource
+model: acquire and release sites are matched along control flow, so a release on one path and
+not another, a double release, a use after release and a released handle escaping through a
+returned owner are each distinguishable.
+
+When ownership cannot be decided, the pass says so — `ResourceLifetime.AnalysisIncomplete` —
+rather than silently reporting nothing. See [External Models](External-Models) and
+[Diagnostic Rule Catalog](Diagnostic-Rule-Catalog).
+
 ---
 
 ## Function Filtering
@@ -101,6 +157,13 @@ All other passes run identically in both profiles.
 ## Parallelism
 
 Within a single module, analysis is sequential. Parallelism occurs at the multi-file level:
-- Module loading is parallelized with `--jobs`
+- Module loading is parallelized with `--jobs=<N|auto>`
 - Cross-TU summary extraction is parallelized per module
 - Without cross-TU, each file can be analyzed independently in parallel
+
+A run that needs cross-TU summaries — resource lifetime, uninitialized variables, or global
+read-before-write, and more than one input — takes the shared module-loading path so every pass
+sees the same loaded modules; otherwise each module is loaded directly.
+
+`--compile-ir-cache-dir=<path>` adds a dependency-aware IR cache across runs: a translation unit
+whose sources and dependencies are unchanged is not recompiled.

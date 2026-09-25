@@ -97,14 +97,43 @@ Severity values are emitted as strings: `INFO`, `WARNING`, `ERROR`.
 ./build/stack_usage_analyzer main.c --format=sarif --base-dir=/workspace
 ```
 
-SARIF (Static Analysis Results Interchange Format) version 2.1.0, compatible with GitHub Code Scanning.
+SARIF (Static Analysis Results Interchange Format) version 2.1.0, compatible with GitHub Code
+Scanning. `--sarif-out=<path>` writes it to a file in addition to stdout.
 
-Key features:
-- `--base-dir=<path>` strips a path prefix from SARIF artifact URIs
-- Tool metadata: `coretrace-stack-analyzer` version `0.1.0`
-- Results include rule IDs, CWE identifiers, severity levels, and source regions
+### The `rules` array
+
+Rules are emitted **once per rule**, not once per result, sorted by id. Each entry carries:
+
+- `id` and a `shortDescription`;
+- `properties.tags`: `"security"` plus one `external/cwe/cwe-NNN` tag **per CWE the rule's
+  diagnostics carried in this run**. One rule can detect several weaknesses — a stack write and a
+  stack read are different CWEs — so the tags are collected across the run rather than taken from
+  whichever diagnostic came first;
+- `properties.security-severity`: one score for the whole rule, the **highest** of its CWEs.
+
+A rule whose diagnostics carry no CWE gets no `properties` block at all, and therefore no
+`security` tag and no `security-severity`: it is not ranked among security findings. That is
+deliberate for the `AnalysisIncomplete` rules and for findings that are patterns rather than
+weaknesses — see [Diagnostic Rule Catalog](Diagnostic-Rule-Catalog).
+
+### Results
+
+Each result carries `ruleId`, `level` (`note`, `warning`, `error`), the message, and a
+`properties` block with `confidence` and `cwe` when they exist.
+
+Locations use the diagnostic's own file path when it has one, falling back to the input file —
+so in a multi-file or cross-TU run a finding points at the file it is really in, not at the
+translation unit that happened to pull it in. `--base-dir=<path>` strips a prefix from those
+URIs. SARIF requires 1-based positions, so a line the analyzer keeps as `0` for *unknown* is
+clamped to `1` for schema compliance.
+
+### Tool metadata
+
+`name` and `version` come from the build, so an uploaded report identifies the analyzer version
+that produced it.
 
 Upload to GitHub Code Scanning:
+
 
 ```yaml
 - uses: github/codeql-action/upload-sarif@v3
@@ -121,7 +150,8 @@ When analyzing multiple files, all formats merge results into a single output:
 
 - **Human**: files are printed sequentially with headers
 - **JSON**: all functions and diagnostics are merged into one JSON object
-- **SARIF**: all results are merged into a single SARIF run
+- **SARIF**: all results are merged into a single SARIF run, with one `rules` entry per distinct
+  rule across every file
 
 ---
 

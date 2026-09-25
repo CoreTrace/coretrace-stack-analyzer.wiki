@@ -305,6 +305,146 @@ Detects unsafe pointer arithmetic patterns where `inttoptr`/`ptrtoint` casts pro
 
 ---
 
+## Recursion Analysis
+
+### Recursion.Detected
+
+**Severity**: Info · **CWE**: none
+
+A function is recursive or mutually recursive. This is a pattern to know about when reading a
+stack budget, not a flaw — which is why it carries no CWE and is not ranked among security
+findings.
+
+### Recursion.Unconditional
+
+**Severity**: Error · **CWE**: CWE-674
+
+Self-recursion with **no base case**: every path recurses. This will overflow the stack at run
+time.
+
+```c
+void f(int n) { f(n - 1); }   // nothing stops it
+```
+
+SMT refinement can be restricted to these rules with `--smt-rules=recursion`.
+
+---
+
+## Integer Handling
+
+Integers that feed a size or an index computation, where a wrap or a truncation turns into a
+memory-safety problem.
+
+| Rule | CWE | Detects |
+|---|---|---|
+| `IntegerOverflow.SizeComputation` | CWE-190 | A size computation that can wrap |
+| `IntegerOverflow.SignedArithmetic` | CWE-190 | Signed arithmetic overflow |
+| `IntegerConversion.SignedToSize` | CWE-195 | A signed value converted to a size type |
+| `IntegerTruncation.SizeComputation` | CWE-197 | A size truncated to a narrower type |
+
+All four are **Warning**.
+
+---
+
+## Out-of-Bounds Reads
+
+### OutOfBoundsRead.MissingNullTerminator
+
+**Severity**: Warning · **CWE**: CWE-125
+
+A string buffer may reach a read API without a null terminator; the report names the buffer size
+and the last write size. An unterminated string makes a read API scan past the buffer bounds.
+
+### OutOfBoundsRead.HeapIndex
+
+**Severity**: Warning · **CWE**: CWE-125
+
+A read on a heap buffer through an unchecked index, reported with the inferred heap capacity.
+
+Out-of-range **constant** indices are resolved at their program point, so a constant that is
+provably in range is not reported and one that is provably out of range is reported with
+certainty rather than as a maybe.
+
+---
+
+## Null Pointer Dereference
+
+### NullPointerDereference
+
+**Severity**: Error, or Warning when the path is conditional · **CWE**: CWE-476
+
+A dereference of a pointer that may be null. An unconditional dereference is an error; a
+dereference reachable only on one path stays a warning.
+
+---
+
+## Type Confusion
+
+### TypeConfusion.IncompatibleStructView
+
+**Severity**: Warning · **CWE**: CWE-843
+
+Incompatible struct views on the same pointer: a field access through a larger view than the
+object actually has may read or write outside its real layout. The report names the smaller
+observed view, the accessed view and the byte offset.
+
+---
+
+## Injection and Sequencing
+
+### CommandInjection.NonLiteralCommand
+
+**Severity**: Warning · **CWE**: CWE-78
+
+A non-literal command string reaches a command-execution API: the argument is not a compile-time
+string literal. Validate or sanitize external input, or avoid composing shell commands.
+
+### TOCTOU.PathCheckThenUse
+
+**Severity**: Warning · **CWE**: CWE-367
+
+A path is checked with one API and then used with another; the file target may change between
+check and use. Prefer descriptor-based validation — `open` then `fstat` on the same handle.
+
+---
+
+## Initialization Beyond Locals
+
+### GlobalReadBeforeWrite
+
+**Severity**: Warning · **CWE**: CWE-665
+
+A global is read before any definite write. Tracked across translation units.
+
+### InformationExposure.UninitializedStackBytes
+
+**Severity**: Warning · **CWE**: CWE-200
+
+A local variable may expose uninitialized bytes through an external sink: the transmitted range
+is not fully initialized on all control-flow paths.
+
+---
+
+## When the Analysis Could Not Conclude
+
+These are not findings about the code. They report that the analysis **did not reach a
+conclusion**, and they are deliberately `Info` with **no CWE** so they neither rank among
+security findings nor fail a build.
+
+| Rule | Meaning |
+|---|---|
+| `UninitializedLocalRead.AnalysisIncomplete` | The initialization fixpoint did not converge |
+| `ResourceLifetime.AnalysisIncomplete` | Resource ownership could not be decided |
+| `ResourceLifetime.IncompleteInterproc` | Partial interprocedural view (Warning, still no CWE) |
+
+A clean report that contains them means *nothing was proven*, not *nothing is wrong*.
+
+The same principle applies to stack budgets: a call the analyzer cannot resolve makes the
+function's maximum stack **unknown** rather than silently under-counted. Use
+`--assume-external-frame=<value>` to charge a fixed budget per unresolved call instead.
+
+---
+
 ## Diagnostic Fields
 
 Every diagnostic includes:
